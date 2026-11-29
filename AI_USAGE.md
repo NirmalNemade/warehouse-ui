@@ -60,6 +60,25 @@ These steps were actually run during development:
   Deactivation and password resets then end sessions immediately, which stateless JWTs would not do
   without extra work.
 
+## Deployment
+
+The AI assistant proposed the hosting plan (Neon PostgreSQL, Render for the API through `render.yaml`,
+Vercel for the UI) and wrote the configuration. I created the accounts, entered every secret myself in the
+hosting dashboards (none were shared with the assistant or committed), and ran the deploys.
+
+- **Startup failure on Render (fixed).** The first deploy failed with `corsheaders.E014` because the
+  `CORS_ALLOWED_ORIGINS` value had a trailing slash (`https://…vercel.app/`). I removed the slash on
+  Render, and the settings now strip a trailing `/` from each origin so the same mistake cannot stop the
+  service again (`config/settings.py`).
+- **Checks after deploying:**
+  - `/health/` returns ok; API calls without a token return 401; HTTP redirects to HTTPS with HSTS.
+  - CORS preflight is allowed for the Vercel origin and refused for others.
+  - The Vercel bundle points at the Render URL (no localhost fallback), and `/dashboard` deep links load.
+  - A scripted browser check of a wrong login on the hosted UI showed the API's error message with no
+    console errors.
+  - I then signed in as each demo role on the hosted site (desktop and phone) and ran through load,
+    unload, live update in a second browser, dashboard, user create/remove and the shuttle page.
+
 ## My review
 
 _To complete before submitting: which files you read line by line, what you changed by hand, and anything
@@ -67,8 +86,9 @@ you checked on the hosted deployment._
 
 ## Remaining uncertainty
 
-- **Not yet verified:** the hosted deployment (Render + Neon), including Postgres row locking under real
-  concurrent use. SQLite was used for all local runs.
+- **Partly verified:** the hosted deployment (Render + Neon) was checked by hand and with scripted HTTP
+  checks, but the Playwright suite was run locally on SQLite, and Postgres row locking has not been
+  exercised under real concurrent load.
 - **Untested in an automated way:** two simultaneous loads into one cell. The database constraint is
   tested directly, but true parallel requests are not.
 - **Timing:** the Playwright cross-session test depends on the 3-second polling finishing within its

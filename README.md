@@ -7,10 +7,10 @@ the live map, pallet details and the shuttle status.
 
 | | |
 | --- | --- |
-| UI repository (this one) | `https://github.com/<github-user>/warehouse-ui` |
-| API repository | `https://github.com/<github-user>/warehouse-api`, with its [setup README](https://github.com/<github-user>/warehouse-api#readme) |
-| Hosted UI / login | `https://<ui-host>/` (the login screen is the start page) |
-| Hosted API | `https://<api-host>/` (health check: `/health/`) |
+| UI repository (this one) | https://github.com/NirmalNemade/warehouse-ui |
+| API repository | https://github.com/NirmalNemade/warehouse-api, with its [setup README](https://github.com/NirmalNemade/warehouse-api#readme) |
+| Hosted UI / login | https://warehouse-ui-yw13.vercel.app/ (the login screen is the start page) |
+| Hosted API | https://warehouse-api-1dad.onrender.com/ (health check: [`/health/`](https://warehouse-api-1dad.onrender.com/health/)) |
 | Design | [DESIGN.md](DESIGN.md) |
 | AI usage | [AI_USAGE.md](AI_USAGE.md) |
 
@@ -102,6 +102,24 @@ unexpected 0, skipped 0, flaky 0). The API suite (`python manage.py test`) gives
 **Known gaps:** no mobile-viewport Playwright project; the tests do not exercise password reset or role
 change through the UI (the API tests cover them); there is no automated test of two simultaneous API
 writes (the database constraint is covered by an API unit test).
+
+## Hosting
+
+| Part | Service | Notes |
+| --- | --- | --- |
+| UI | Vercel (free) | Built with `npm run build`; `VITE_API_BASE_URL=https://warehouse-api-1dad.onrender.com`. `vercel.json` rewrites every path to `index.html` so deep links such as `/dashboard` work. |
+| API | Render free web service, Singapore (`render.yaml` in the API repo) | Each start runs `migrate` and `seed_demo`, then `gunicorn`. HTTPS is enforced (redirect plus HSTS). `CORS_ALLOWED_ORIGINS` allows only the Vercel origin. |
+| Database | Neon PostgreSQL (free), Singapore | Connection string set only as `DATABASE_URL` on Render. |
+
+Secrets (database URL, Django secret key, demo passwords) exist only in the hosting dashboards, never in
+either repository. **Cold start:** the free Render plan sleeps after about 15 minutes idle, so the first
+request after a pause can take up to a minute; later requests are fast. The deployment is kept unchanged
+for at least 14 days after the submission deadline.
+
+**Checked on the hosted deployment** (29 Nov 2026): health check, 401 without a token, HTTP→HTTPS
+redirect, CORS limited to the Vercel origin, deep links on Vercel, and a manual walkthrough of every role
+(load and unload as technician, live update in a second browser as auditor, dashboard, user create and
+remove as admin, shuttle page, phone layout).
 
 ## Attribution and pre-existing work
 
