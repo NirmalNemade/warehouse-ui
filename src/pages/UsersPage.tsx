@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import {
-  Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, MenuItem, Paper,
+  Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, MenuItem,
   Snackbar, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography,
 } from '@mui/material'
 import PersonAddIcon from '@mui/icons-material/PersonAdd'
@@ -8,7 +8,7 @@ import { ApiError, errorMessage } from '../api/client'
 import { useUserMutations, useUsers } from '../api/queries'
 import type { User } from '../api/types'
 import { roleLabel } from '../auth/roles'
-import { LoadError, Loading, PageHeader, formatDateTime } from '../components/common'
+import { LoadError, Loading, PageHeader, Panel, formatDateTime } from '../components/common'
 
 const PASSWORD_HINT = 'At least 12 characters, no spaces, not only digits, not a common password.'
 
@@ -105,12 +105,13 @@ export default function UsersPage() {
   return (
     <>
       <PageHeader
+        eyebrow="Administration"
         title="Users"
         subtitle="Create accounts, assign auditor or technician roles, reset passwords and remove access. Admin accounts are managed by the server setup."
         actions={<Button variant="contained" startIcon={<PersonAddIcon />} onClick={() => setCreating(true)}>Create user</Button>}
       />
       {actionError && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setActionError(null)}>{actionError}</Alert>}
-      <Paper sx={{ minWidth: 0 }}>
+      <Panel spotlight={false} sx={{ p: 0 }}>
         <TableContainer>
           <Table aria-label="Users">
             <TableHead>
@@ -127,7 +128,7 @@ export default function UsersPage() {
                     </TableCell>
                     <TableCell>
                       {protectedUser ? (
-                        <Chip label="Admin" size="small" color="primary" />
+                        <Chip label="Admin" size="small" color="primary" variant="outlined" />
                       ) : (
                         <TextField select size="small" value={u.role} aria-label={`Role for ${u.username}`}
                           onChange={(e) => patch(u, { role: e.target.value }, `${u.username} is now ${roleLabel[e.target.value as User['role']]}.`)}>
@@ -137,7 +138,7 @@ export default function UsersPage() {
                       )}
                     </TableCell>
                     <TableCell>
-                      <Chip size="small" label={u.is_active ? 'Active' : 'Removed'} color={u.is_active ? 'success' : 'default'} data-testid={`user-status-${u.username}`} />
+                      <Chip size="small" label={u.is_active ? 'Active' : 'Removed'} color={u.is_active ? 'success' : 'default'} variant="outlined" data-testid={`user-status-${u.username}`} />
                     </TableCell>
                     <TableCell>{formatDateTime(u.last_login)}</TableCell>
                     <TableCell align="right">
@@ -160,7 +161,7 @@ export default function UsersPage() {
             </TableBody>
           </Table>
         </TableContainer>
-      </Paper>
+      </Panel>
 
       <CreateUserDialog open={creating} onClose={() => setCreating(false)} onDone={(m) => { setCreating(false); setToast(m) }} />
       <PasswordDialog user={pwUser} onClose={() => setPwUser(null)} onDone={setToast} />
@@ -181,7 +182,7 @@ export default function UsersPage() {
       </Dialog>
 
       <Snackbar open={!!toast} autoHideDuration={6000} onClose={() => setToast(null)}>
-        <Alert severity="success" variant="filled" onClose={() => setToast(null)} data-testid="toast">{toast}</Alert>
+        <Alert severity="success" variant="filled" onClose={() => setToast(null)} data-testid="toast" sx={{ color: '#fff', bgcolor: '#15803d' }}>{toast}</Alert>
       </Snackbar>
     </>
   )

@@ -133,6 +133,17 @@ The map polls every 3 seconds, the dashboard and shuttle every 5 seconds, comfor
 5-second requirement for the map. If polling fails, the UI keeps the last known map and shows a "lost
 contact" warning.
 
+### Visual design
+
+The UI uses a dark "control room" look. Safety amber marks A1 and primary actions, signal green and red
+show stock state (white text on both meets 4.5:1 contrast), and location codes and pallet numbers use a
+monospace face.
+
+Six React Bits components add motion: a drifting grid behind the login screen, rolling KPI digits, a
+split-flap board for the shuttle, a liquid battery gauge, spotlight panels and a shimmering loading label.
+All of them honour `prefers-reduced-motion`. Each animated value also has an exact text equivalent for
+screen readers and tests.
+
 ### Map accessibility
 
 Every cell has a text label (FREE / OCCUPIED / TRANSFER), an icon and an `aria-label`, so colour is never

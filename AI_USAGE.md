@@ -15,6 +15,8 @@
 | API | Generated the Django project: models and constraints, the load/unload service, history calculation, token authentication, permissions, user admin, seed/reset commands, settings and the README. |
 | UI | Generated the React app: API client, auth context, map grid, load/unload dialogs, dashboard, shuttle and users pages, Vite config for `HOST`/`PORT`/API URL. |
 | Tests | Wrote the Django API tests (27) and the Playwright suite (16), plus a local script that reproduces the evaluator's order of steps. |
+| UI redesign | At my request, restyled the UI as a dark "control room" theme and integrated six React Bits components, choosing ones with no extra dependencies and with reduced-motion support. |
+| Compliance review | Checked the build against every section of the brief. This found four gaps, which were fixed: login throttling could trip during the test run; CORS allowed only one spelling of the UI origin; there was no attribution section; the Node `engines` range was too narrow. |
 | Documentation | Drafted README, DESIGN and this file. |
 
 ## How the output was checked
@@ -34,8 +36,10 @@ These steps were actually run during development:
    - fresh DB → migrate → seed → API on its own port → `npm start` with `HOST`/`PORT` → `npm test` with
      `PLAYWRIGHT_JSON_OUTPUT_FILE`;
    - both runs: 16/16 passed, and the JSON report showed 0 unexpected, 0 flaky.
-6. Screenshots at 390 px and 1366 px wide confirmed the layout, with 0 px horizontal overflow on the map
-   and the dashboard.
+6. Screenshots at 390 px and 1366–1440 px wide confirmed the layout (before and after the redesign), with
+   0 px horizontal overflow and no browser console errors.
+7. After the redesign, the full Playwright suite was rerun (16/16). Animated values (rolling counters,
+   split-flap board) keep an exact text value for screen readers, and the tests assert on that value.
 
 ## Corrections made along the way
 

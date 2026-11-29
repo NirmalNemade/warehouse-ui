@@ -41,7 +41,7 @@ test('technician loads a pallet into a free location, inspects it, then unloads 
   await expect(page.getByTestId('toast')).toContainText(`Pallet ${pallet} was moved from A1 to ${location}.`)
   await expect(cell).toHaveAttribute('data-state', 'OCCUPIED')
   await expect(page.getByTestId(`cell-${location}-label`)).toHaveText('Occupied')
-  await expect(page.getByTestId('count-occupied')).toHaveText(`Occupied: ${before.occupied + 1}`)
+  await expect(page.getByTestId('kpi-occupied-value')).toHaveText(String(before.occupied + 1))
 
   // Details for the selected location come from the server.
   await expect(page.getByTestId('panel-pallet-number')).toHaveText(pallet)
@@ -58,7 +58,7 @@ test('technician loads a pallet into a free location, inspects it, then unloads 
 
   await expect(page.getByTestId('toast')).toContainText(`returned from ${location} to A1`)
   await expect(cell).toHaveAttribute('data-state', 'FREE')
-  await expect(page.getByTestId('count-occupied')).toHaveText(`Occupied: ${before.occupied}`)
+  await expect(page.getByTestId('kpi-occupied-value')).toHaveText(String(before.occupied))
   expect((await api.map()).locations.find((l) => l.code === location)?.state).toBe('FREE')
 })
 

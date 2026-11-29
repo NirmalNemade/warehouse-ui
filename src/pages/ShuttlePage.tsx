@@ -1,48 +1,90 @@
-import { Box, Chip, LinearProgress, Paper, Typography } from '@mui/material'
-import LocalShippingIcon from '@mui/icons-material/LocalShipping'
+import { Box, Typography } from '@mui/material'
 import { useShuttle } from '../api/queries'
-import { LoadError, Loading, PageHeader, formatDateTime } from '../components/common'
+import { LoadError, Loading, PageHeader, Panel, formatDateTime } from '../components/common'
+import SplitFlapText from '../components/reactbits/SplitFlapText/SplitFlapText'
+import SloshGauge from '../components/reactbits/SloshGauge/SloshGauge'
+import { fonts, tokens } from '../theme'
 
-const statusColor = { IDLE: 'success', BUSY: 'info', CHARGING: 'warning', MAINTENANCE: 'warning', OFFLINE: 'error' } as const
+const BOARD_CHARSET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789- '
+
+function BoardRow({ label, text, testId }: { label: string; text: string; testId: string }) {
+  return (
+    <Box>
+      <Typography variant="overline" color="text.secondary">{label}</Typography>
+      {/* Departure-board display (React Bits SplitFlapText); the exact value is in the sr-only span. */}
+      <Box aria-hidden="true" sx={{ mt: 0.5, overflowX: 'auto' }}>
+        <SplitFlapText
+          text={text}
+          charset={BOARD_CHARSET}
+          fontSize="clamp(20px, 4.2vw, 34px)"
+          tileColor="#1b2329"
+          textColor={tokens.amber}
+          gap={4}
+          loop={false}
+          padTo={text.length}
+          align="left"
+        />
+      </Box>
+      <span className="sr-only" data-testid={testId}>{text}</span>
+    </Box>
+  )
+}
 
 export default function ShuttlePage() {
   const { data, error, isLoading } = useShuttle()
   if (isLoading) return <Loading label="Loading shuttle status…" />
   if (!data) return <LoadError error={error} />
-  const batteryColor = data.battery_percent < 20 ? 'error' : data.battery_percent < 50 ? 'warning' : 'success'
+  const level = data.battery_percent < 20 ? '#ef4444' : data.battery_percent < 50 ? tokens.amber : '#22c55e'
 
   return (
     <>
-      <PageHeader title="Shuttle status" subtitle="Values stored in the warehouse database. Operations complete instantly in this application." />
-      <Paper sx={{ p: 3, maxWidth: 520 }} data-testid="shuttle-card">
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3 }}>
-          <LocalShippingIcon color="primary" sx={{ fontSize: 40 }} />
-          <Box sx={{ minWidth: 0 }}>
-            <Typography variant="overline" color="text.secondary">Shuttle identifier</Typography>
-            <Typography variant="h5" data-testid="shuttle-id">{data.identifier}</Typography>
+      <PageHeader
+        eyebrow="Equipment"
+        title="Shuttle status"
+        subtitle="Values stored in the warehouse database. Transfers complete instantly in this application."
+      />
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0,1fr)', md: 'minmax(0,1.6fr) minmax(0,1fr)' }, gap: 2, maxWidth: 1000 }}>
+        <Panel testId="shuttle-card">
+          <Box sx={{ display: 'grid', gap: 3 }}>
+            <BoardRow label="Shuttle identifier" text={data.identifier} testId="shuttle-id" />
+            <BoardRow label="Status" text={data.status} testId="shuttle-status" />
+            <Box sx={{ display: 'grid', gridTemplateColumns: '120px minmax(0,1fr)', rowGap: 1, columnGap: 2, pt: 2, borderTop: `1px solid ${tokens.border}` }}>
+              <Typography variant="body2" color="text.secondary">Last task</Typography>
+              <Typography variant="body2" fontWeight={600} sx={{ fontFamily: fonts.mono }}>{data.last_task || '—'}</Typography>
+              <Typography variant="body2" color="text.secondary">Last task at</Typography>
+              <Typography variant="body2" fontWeight={600}>{formatDateTime(data.last_task_at)}</Typography>
+              <Typography variant="body2" color="text.secondary">Record updated</Typography>
+              <Typography variant="body2" fontWeight={600}>{formatDateTime(data.updated_at)}</Typography>
+            </Box>
           </Box>
-          <Chip sx={{ ml: 'auto' }} color={statusColor[data.status]} label={data.status.charAt(0) + data.status.slice(1).toLowerCase()} data-testid="shuttle-status" />
-        </Box>
-        <Typography variant="overline" color="text.secondary">Battery</Typography>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          <LinearProgress
-            variant="determinate"
-            value={data.battery_percent}
-            color={batteryColor}
-            sx={{ flexGrow: 1, height: 12, borderRadius: 6 }}
-            aria-label="Battery level"
-          />
-          <Typography fontWeight={700} sx={{ fontVariantNumeric: 'tabular-nums' }} data-testid="shuttle-battery">
-            {data.battery_percent}%
-          </Typography>
-        </Box>
-        <Box sx={{ mt: 3, display: 'grid', gridTemplateColumns: '110px minmax(0,1fr)', rowGap: 1 }}>
-          <Typography variant="body2" color="text.secondary">Last task</Typography>
-          <Typography variant="body2" fontWeight={600}>{data.last_task || '—'}</Typography>
-          <Typography variant="body2" color="text.secondary">Last task at</Typography>
-          <Typography variant="body2" fontWeight={600}>{formatDateTime(data.last_task_at)}</Typography>
-        </Box>
-      </Paper>
+        </Panel>
+        <Panel>
+          <Typography variant="overline" color="text.secondary">Battery</Typography>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, mt: 1 }}>
+            {/* Liquid gauge (React Bits SloshGauge), read-only. */}
+            <SloshGauge
+              value={data.battery_percent}
+              interactive={false}
+              showValue={false}
+              liquidColor={level}
+              glassColor="rgba(148,163,184,0.10)"
+              width={96}
+              height={190}
+              ticks={4}
+              ariaLabel="Battery level"
+              unit="%"
+            />
+            <Box>
+              <Typography data-testid="shuttle-battery" sx={{ fontFamily: fonts.display, fontSize: 48, fontWeight: 700, lineHeight: 1, color: level }}>
+                {data.battery_percent}%
+              </Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                {data.battery_percent < 20 ? 'Low: needs charging' : data.battery_percent < 50 ? 'Moderate' : 'Healthy charge'}
+              </Typography>
+            </Box>
+          </Box>
+        </Panel>
+      </Box>
     </>
   )
 }

@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import {
-  Box, Chip, MenuItem, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography,
+  Box, Chip, MenuItem, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography,
 } from '@mui/material'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useDashboard, usePallets } from '../api/queries'
-import { LoadError, Loading, PageHeader, StatCard, formatDateTime } from '../components/common'
-import { stockColors } from '../theme'
+import { LoadError, Loading, Mono, PageHeader, Panel, StatCard, formatDateTime } from '../components/common'
+import { fonts, tokens } from '../theme'
 
 const dayLabel = (iso: string, asOf: string) => {
   const d = new Date(`${iso}T00:00:00`)
@@ -18,7 +18,7 @@ function PalletSearch() {
   const [q, setQ] = useState('')
   const { data, isLoading } = usePallets(status, q)
   return (
-    <Paper sx={{ p: 2, minWidth: 0 }}>
+    <Panel spotlight={false}>
       <Typography variant="h6" component="h2" gutterBottom>Inspect pallets</Typography>
       <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', mb: 1.5 }}>
         <TextField size="small" label="Search number, barcode or product" value={q} onChange={(e) => setQ(e.target.value)} sx={{ flex: '1 1 240px' }} />
@@ -41,7 +41,7 @@ function PalletSearch() {
             {data?.length === 0 && <TableRow><TableCell colSpan={7}>No pallets match.</TableCell></TableRow>}
             {data?.map((p) => (
               <TableRow key={p.id}>
-                <TableCell>{p.pallet_number}</TableCell><TableCell>{p.barcode}</TableCell><TableCell>{p.product_name}</TableCell>
+                <TableCell><Mono>{p.pallet_number}</Mono></TableCell><TableCell><Mono>{p.barcode}</Mono></TableCell><TableCell>{p.product_name}</TableCell>
                 <TableCell align="right">{p.quantity}</TableCell>
                 <TableCell>{p.location}{p.status === 'UNLOADED' && <Chip size="small" label="left" sx={{ ml: 0.5 }} />}</TableCell>
                 <TableCell>{formatDateTime(p.loaded_at)}</TableCell><TableCell>{formatDateTime(p.unloaded_at)}</TableCell>
@@ -50,7 +50,7 @@ function PalletSearch() {
           </TableBody>
         </Table>
       </TableContainer>
-    </Paper>
+    </Panel>
   )
 }
 
@@ -62,30 +62,34 @@ export default function DashboardPage() {
 
   return (
     <>
-      <PageHeader title="Auditor dashboard" subtitle="Read-only view of occupancy, stock and recent activity. Refreshes every 5 seconds." />
+      <PageHeader eyebrow="Inspection" title="Auditor dashboard" subtitle="Read-only view of occupancy, stock and recent activity. Refreshes every 5 seconds." />
 
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0,1fr))', md: 'repeat(4, minmax(0,1fr))' }, gap: 2, mb: 2 }}>
-        <StatCard label="Occupied" value={data.occupied} hint={`${data.occupancy_percent}% of ${data.capacity}`} testId="stat-occupied" />
-        <StatCard label="Free" value={data.free} hint={`of ${data.capacity} storage locations`} testId="stat-free" />
-        <StatCard label="Units in stock" value={data.total_quantity.toLocaleString()} hint={`${data.products.length} products`} />
-        <StatCard label="Today" value={`${data.movements_today.loads} / ${data.movements_today.unloads}`} hint="loads / unloads" />
+        <StatCard label="Occupied" value={data.occupied} tone="occupied" hint={`${data.occupancy_percent}% of ${data.capacity} locations`} testId="stat-occupied" />
+        <StatCard label="Free" value={data.free} tone="free" hint={`of ${data.capacity} storage locations`} testId="stat-free" />
+        <StatCard label="Units in stock" value={data.total_quantity} tone="amber" hint={`across ${data.products.length} products`} />
+        <StatCard label="Movements today" value={data.movements_today.loads + data.movements_today.unloads} hint={`${data.movements_today.loads} loads · ${data.movements_today.unloads} unloads`} />
       </Box>
 
-      <Paper sx={{ p: 2, mb: 2, minWidth: 0 }}>
-        <Typography variant="h6" component="h2">Occupancy, past 7 days</Typography>
+      <Panel spotlight={false} style={{ marginBottom: 16 }}>
+        <Typography variant="h6" component="h2">Occupancy · past 7 days</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }} data-testid="history-definition">
           {data.history_definition}
         </Typography>
         <Box sx={{ width: '100%', height: 280 }} data-testid="history-chart">
           <ResponsiveContainer>
             <BarChart data={chartData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="label" tick={{ fontSize: 11 }} interval={0} angle={-20} textAnchor="end" height={50} />
-              <YAxis domain={[0, data.capacity]} allowDecimals={false} tick={{ fontSize: 12 }} />
-              <Tooltip />
-              <Legend />
-              <Bar dataKey="occupied" name="Occupied" stackId="a" fill={stockColors.occupied} isAnimationActive={false} />
-              <Bar dataKey="free" name="Free" stackId="a" fill={stockColors.free} isAnimationActive={false} />
+              <CartesianGrid stroke={tokens.border} vertical={false} />
+              <XAxis dataKey="label" tick={{ fontSize: 11, fill: tokens.muted, fontFamily: fonts.mono }} axisLine={{ stroke: tokens.border }} tickLine={false} interval={0} angle={-20} textAnchor="end" height={50} />
+              <YAxis domain={[0, data.capacity]} ticks={[0, 6, 12, 18, 24]} allowDecimals={false} tick={{ fontSize: 11, fill: tokens.muted, fontFamily: fonts.mono }} axisLine={false} tickLine={false} />
+              <Tooltip
+                cursor={{ fill: 'rgba(148,163,184,0.08)' }}
+                contentStyle={{ background: tokens.surfaceRaised, border: `1px solid ${tokens.border}`, borderRadius: 8, color: tokens.text }}
+                labelStyle={{ color: tokens.text, fontWeight: 600 }}
+              />
+              <Legend wrapperStyle={{ color: tokens.muted, fontSize: 13 }} />
+              <Bar dataKey="occupied" name="Occupied" stackId="a" fill="#dc2626" isAnimationActive={false} />
+              <Bar dataKey="free" name="Free" stackId="a" fill="#16a34a" radius={[4, 4, 0, 0]} isAnimationActive={false} />
             </BarChart>
           </ResponsiveContainer>
         </Box>
@@ -105,10 +109,10 @@ export default function DashboardPage() {
             </TableBody>
           </Table>
         </TableContainer>
-      </Paper>
+      </Panel>
 
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: 'repeat(2, minmax(0,1fr))' }, gap: 2, mb: 2 }}>
-        <Paper sx={{ p: 2, minWidth: 0 }}>
+        <Panel spotlight={false}>
           <Typography variant="h6" component="h2" gutterBottom>Stock by product</Typography>
           <TableContainer>
             <Table size="small">
@@ -121,23 +125,23 @@ export default function DashboardPage() {
               </TableBody>
             </Table>
           </TableContainer>
-        </Paper>
-        <Paper sx={{ p: 2, minWidth: 0 }}>
+        </Panel>
+        <Panel spotlight={false}>
           <Typography variant="h6" component="h2" gutterBottom>Longest-stored pallets</Typography>
           <TableContainer>
             <Table size="small">
               <TableHead><TableRow><TableCell>Pallet</TableCell><TableCell>Location</TableCell><TableCell>Product</TableCell><TableCell>Loaded</TableCell></TableRow></TableHead>
               <TableBody>
                 {data.oldest_pallets.map((p) => (
-                  <TableRow key={p.id}><TableCell>{p.pallet_number}</TableCell><TableCell>{p.location}</TableCell><TableCell>{p.product_name}</TableCell><TableCell>{formatDateTime(p.loaded_at)}</TableCell></TableRow>
+                  <TableRow key={p.id}><TableCell><Mono>{p.pallet_number}</Mono></TableCell><TableCell><Mono>{p.location}</Mono></TableCell><TableCell>{p.product_name}</TableCell><TableCell>{formatDateTime(p.loaded_at)}</TableCell></TableRow>
                 ))}
               </TableBody>
             </Table>
           </TableContainer>
-        </Paper>
+        </Panel>
       </Box>
 
-      <Paper sx={{ p: 2, mb: 2, minWidth: 0 }}>
+      <Panel spotlight={false} style={{ marginBottom: 16 }}>
         <Typography variant="h6" component="h2" gutterBottom>Recent movements</Typography>
         <TableContainer>
           <Table size="small">
@@ -146,14 +150,14 @@ export default function DashboardPage() {
               {data.recent_movements.map((m) => (
                 <TableRow key={m.id}>
                   <TableCell>{formatDateTime(m.created_at)}</TableCell>
-                  <TableCell><Chip size="small" label={m.movement_type === 'LOAD' ? 'Load' : 'Unload'} color={m.movement_type === 'LOAD' ? 'primary' : 'default'} /></TableCell>
-                  <TableCell>{m.pallet_number}</TableCell><TableCell>{m.location}</TableCell><TableCell>{m.product_name}</TableCell><TableCell>{m.performed_by ?? '—'}</TableCell>
+                  <TableCell><Chip size="small" label={m.movement_type === 'LOAD' ? 'Load' : 'Unload'} variant="outlined" color={m.movement_type === 'LOAD' ? 'success' : 'warning'} /></TableCell>
+                  <TableCell><Mono>{m.pallet_number}</Mono></TableCell><TableCell><Mono>{m.location}</Mono></TableCell><TableCell>{m.product_name}</TableCell><TableCell>{m.performed_by ?? '—'}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
         </TableContainer>
-      </Paper>
+      </Panel>
 
       <PalletSearch />
     </>

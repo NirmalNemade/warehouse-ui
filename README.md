@@ -19,7 +19,7 @@ separately and are not stored in either repository.
 
 ## Stack and runtimes
 
-- **UI:** React 19 + TypeScript, Vite 6, MUI 6, TanStack Query (polling), Recharts, React Router. **Node.js 22** (20.19+ works; see `.nvmrc`).
+- **UI:** React 19 + TypeScript, Vite 6, MUI 6 (dark theme), TanStack Query (polling), Recharts, React Router, plus six components from [React Bits](https://reactbits.dev) (see Attribution). **Node.js 22** (20.19 or newer; see `.nvmrc`).
 - **API:** Django 5.1 + Django REST Framework. **Python 3.12**. SQLite locally, PostgreSQL when hosted.
 - **Tests:** Playwright 1.65 (Chromium) end-to-end against the running UI and API, plus a Django API test suite in the API repo.
 
@@ -103,6 +103,19 @@ unexpected 0, skipped 0, flaky 0). The API suite (`python manage.py test`) gives
 change through the UI (the API tests cover them); there is no automated test of two simultaneous API
 writes (the database constraint is covered by an API unit test).
 
+## Attribution and pre-existing work
+
+| Source | Used for | Notes |
+| --- | --- | --- |
+| [Vite `react-ts` template](https://vite.dev) | Initial project scaffold (`tsconfig*`, `eslint.config.js`, `vite.config.ts` skeleton) | Replaced or extended for this project. |
+| [React Bits](https://reactbits.dev) by David Haz (MIT + Commons Clause) | `src/components/reactbits/`: `ShapeGrid` (login background), `SplitFlapText` (shuttle board), `SloshGauge` (battery gauge), `Counter` (KPI digits), `SpotlightCard` (panels), `ShinyText` (loading text) | Copied from the React Bits registry (TypeScript + CSS variants). Unmodified except one type-only import fix in `SplitFlapText.tsx` for this project's TypeScript settings. Excluded from ESLint as vendored code. |
+| MUI, MUI Icons, TanStack Query, React Router, Recharts | UI components, data fetching, routing, chart | npm dependencies, used through their public APIs. |
+| Fontsource (Inter, Space Grotesk, JetBrains Mono) | Typefaces | Self-hosted through npm; SIL Open Font License. |
+| Django, Django REST Framework, django-cors-headers, dj-database-url, WhiteNoise, gunicorn | API | npm/pip dependencies; see `requirements.txt` in the API repo. |
+
+Everything else in both repositories was written for this assessment, with AI assistance as described in
+[AI_USAGE.md](AI_USAGE.md).
+
 ## Known limitations
 
 - The hosted API runs on a free plan that sleeps when idle; the first request after a pause can take about a minute.
@@ -110,3 +123,4 @@ writes (the database constraint is covered by an API unit test).
 - Day boundaries for the chart use the server time zone (UTC by default), which can differ from the viewer's local date near midnight.
 - Updates use polling every 3 seconds, not push.
 - Admin accounts can only be created by the server setup (`seed_demo` / `createsuperuser`), not from the Users screen.
+- The animated React Bits elements respect the operating system's reduced-motion setting; the UI has no in-app toggle for it.

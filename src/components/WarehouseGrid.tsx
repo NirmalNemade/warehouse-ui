@@ -1,17 +1,36 @@
 import { Box, ButtonBase, Typography } from '@mui/material'
-import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline'
-import Inventory2Icon from '@mui/icons-material/Inventory2'
-import SwapHorizIcon from '@mui/icons-material/SwapHoriz'
+import { alpha } from '@mui/material/styles'
+import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlineRounded'
+import Inventory2Icon from '@mui/icons-material/Inventory2Rounded'
+import SwapHorizIcon from '@mui/icons-material/SwapHorizRounded'
 import type { Location } from '../api/types'
-import { stockColors } from '../theme'
+import { fonts, tokens } from '../theme'
 
 const COLUMNS = ['A', 'B', 'C', 'D', 'E']
 const ROWS = [1, 2, 3, 4, 5]
 
 const stateStyle = {
-  FREE: { bg: stockColors.free, fg: '#fff', label: 'Free', Icon: CheckCircleOutlineIcon },
-  OCCUPIED: { bg: stockColors.occupied, fg: '#fff', label: 'Occupied', Icon: Inventory2Icon },
-  TRANSFER: { bg: stockColors.transferBg, fg: '#5d4300', label: 'Transfer point', Icon: SwapHorizIcon },
+  FREE: {
+    label: 'Free',
+    Icon: CheckCircleOutlineIcon,
+    fg: '#ffffff',
+    background: `linear-gradient(160deg, ${tokens.free} 0%, ${tokens.freeDeep} 100%)`,
+    glow: alpha('#22c55e', 0.35),
+  },
+  OCCUPIED: {
+    label: 'Occupied',
+    Icon: Inventory2Icon,
+    fg: '#ffffff',
+    background: `linear-gradient(160deg, ${tokens.occupied} 0%, ${tokens.occupiedDeep} 100%)`,
+    glow: alpha('#ef4444', 0.35),
+  },
+  TRANSFER: {
+    label: 'Transfer',
+    Icon: SwapHorizIcon,
+    fg: tokens.amber,
+    background: `repeating-linear-gradient(135deg, ${alpha(tokens.amber, 0.14)} 0 10px, ${alpha(tokens.amber, 0.04)} 10px 20px)`,
+    glow: alpha(tokens.amber, 0.35),
+  },
 } as const
 
 interface Props {
@@ -20,37 +39,35 @@ interface Props {
   onSelect: (code: string) => void
 }
 
-/** The 5x5 floor. Colour is backed by an icon and a text label so state is never colour-only. */
+/** The 5x5 floor. Colour is backed by an icon and a text label, so state is never colour-only. */
 export function WarehouseGrid({ locations, selected, onSelect }: Props) {
   const byCode = new Map(locations.map((l) => [l.code, l]))
+  const axis = { fontFamily: fonts.mono, fontSize: 12, color: tokens.muted, textAlign: 'center' as const }
   return (
     <Box
       role="grid"
       aria-label="Warehouse floor"
       sx={{
         display: 'grid',
-        gridTemplateColumns: { xs: '18px repeat(5, minmax(0, 1fr))', sm: '24px repeat(5, minmax(0, 1fr))' },
-        gap: { xs: 0.5, sm: 1 },
+        gridTemplateColumns: { xs: '16px repeat(5, minmax(0, 1fr))', sm: '22px repeat(5, minmax(0, 1fr))' },
+        gap: { xs: 0.75, sm: 1.25 },
         width: '100%',
       }}
     >
       <Box />
       {COLUMNS.map((c) => (
-        <Typography key={c} role="columnheader" align="center" fontWeight={700} color="text.secondary" fontSize={13}>
-          {c}
-        </Typography>
+        <Typography key={c} role="columnheader" sx={axis}>{c}</Typography>
       ))}
       {ROWS.map((r) => (
         <Box key={r} role="row" sx={{ display: 'contents' }}>
-          <Typography role="rowheader" fontWeight={700} color="text.secondary" fontSize={13} sx={{ alignSelf: 'center', textAlign: 'center' }}>
-            {r}
-          </Typography>
+          <Typography role="rowheader" sx={{ ...axis, alignSelf: 'center' }}>{r}</Typography>
           {COLUMNS.map((c) => {
             const code = `${c}${r}`
             const loc = byCode.get(code)
             if (!loc) return <Box key={code} />
             const style = stateStyle[loc.state]
             const isSelected = selected === code
+            const transfer = loc.state === 'TRANSFER'
             const description =
               loc.state === 'OCCUPIED'
                 ? `${code}, occupied by pallet ${loc.pallet?.pallet_number}`
@@ -68,38 +85,42 @@ export function WarehouseGrid({ locations, selected, onSelect }: Props) {
                 onClick={() => onSelect(code)}
                 focusRipple
                 sx={{
+                  position: 'relative',
                   aspectRatio: '1 / 1',
                   minWidth: 0,
-                  borderRadius: 1.5,
-                  bgcolor: style.bg,
+                  borderRadius: { xs: 1.5, sm: 2 },
+                  background: style.background,
                   color: style.fg,
                   flexDirection: 'column',
                   alignItems: 'stretch',
                   justifyContent: 'space-between',
-                  p: { xs: 0.5, sm: 1 },
+                  p: { xs: 0.75, sm: 1.25 },
                   textAlign: 'left',
-                  border: loc.state === 'TRANSFER' ? `2px dashed ${stockColors.transfer}` : '2px solid transparent',
-                  backgroundImage:
-                    loc.state === 'TRANSFER'
-                      ? `repeating-linear-gradient(45deg, transparent 0 8px, rgba(249,168,37,0.18) 8px 16px)`
-                      : undefined,
-                  outline: isSelected ? '3px solid #1f4e5f' : 'none',
-                  outlineOffset: 2,
-                  transition: 'background-color .2s',
-                  '&:hover': { filter: 'brightness(1.08)' },
-                  '&.Mui-focusVisible': { outline: '3px solid #1f4e5f' },
+                  border: transfer ? `1.5px dashed ${tokens.amber}` : '1px solid rgba(255,255,255,0.10)',
+                  boxShadow: isSelected
+                    ? `0 0 0 2px ${tokens.bg}, 0 0 0 4px ${tokens.amber}, 0 10px 30px -8px ${style.glow}`
+                    : `inset 0 1px 0 rgba(255,255,255,0.12), 0 6px 18px -10px ${style.glow}`,
+                  transition: 'transform .15s ease, box-shadow .2s ease, filter .2s ease',
+                  '&:hover': { transform: 'translateY(-2px)', filter: 'brightness(1.08)' },
+                  '&.Mui-focusVisible': { boxShadow: `0 0 0 2px ${tokens.bg}, 0 0 0 4px ${tokens.amber}` },
+                  '@media (prefers-reduced-motion: reduce)': { transition: 'none', '&:hover': { transform: 'none' } },
                 }}
               >
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 0.5 }}>
-                  <Typography fontWeight={800} sx={{ fontSize: { xs: 13, sm: 18 }, lineHeight: 1 }}>{code}</Typography>
+                  <Typography sx={{ fontFamily: fonts.mono, fontWeight: 700, fontSize: { xs: 13, sm: 19 }, lineHeight: 1, letterSpacing: '-0.02em' }}>
+                    {code}
+                  </Typography>
                   <style.Icon sx={{ fontSize: { xs: 14, sm: 20 }, opacity: 0.9 }} />
                 </Box>
                 <Box sx={{ minWidth: 0 }}>
-                  <Typography data-testid={`cell-${code}-label`} sx={{ fontSize: { xs: 9, sm: 12 }, fontWeight: 700, lineHeight: 1.15, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                    {loc.state === 'TRANSFER' ? 'Transfer' : style.label}
+                  <Typography
+                    data-testid={`cell-${code}-label`}
+                    sx={{ fontSize: { xs: 8.5, sm: 11 }, fontWeight: 700, lineHeight: 1.2, textTransform: 'uppercase', letterSpacing: '0.08em' }}
+                  >
+                    {style.label}
                   </Typography>
                   {loc.pallet && (
-                    <Typography noWrap sx={{ fontSize: { xs: 9, sm: 12 }, opacity: 0.95, display: { xs: 'none', sm: 'block' } }}>
+                    <Typography noWrap sx={{ fontFamily: fonts.mono, fontSize: { xs: 9, sm: 11.5 }, opacity: 0.85, display: { xs: 'none', sm: 'block' } }}>
                       {loc.pallet.pallet_number}
                     </Typography>
                   )}
@@ -115,18 +136,18 @@ export function WarehouseGrid({ locations, selected, onSelect }: Props) {
 
 export function GridLegend() {
   const items = [
-    { ...stateStyle.FREE, text: 'Free storage location' },
-    { ...stateStyle.OCCUPIED, text: 'Occupied storage location' },
-    { ...stateStyle.TRANSFER, text: 'A1: transfer point (pallets enter and leave here)' },
+    { ...stateStyle.FREE, text: 'Free storage location', border: 'none' },
+    { ...stateStyle.OCCUPIED, text: 'Occupied storage location', border: 'none' },
+    { ...stateStyle.TRANSFER, text: 'A1 transfer point: pallets enter and leave here', border: `1.5px dashed ${tokens.amber}` },
   ]
   return (
-    <Box component="ul" aria-label="Map legend" sx={{ display: 'flex', flexWrap: 'wrap', gap: { xs: 1, sm: 2.5 }, listStyle: 'none', p: 0, m: 0, mt: 1.5 }}>
+    <Box component="ul" aria-label="Map legend" sx={{ display: 'flex', flexWrap: 'wrap', gap: { xs: 1.25, sm: 3 }, listStyle: 'none', p: 0, m: 0, mt: 2.5 }}>
       {items.map((i) => (
-        <Box component="li" key={i.text} sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-          <Box sx={{ width: 20, height: 20, borderRadius: 0.75, bgcolor: i.bg, color: i.fg, display: 'grid', placeItems: 'center', border: i.label === 'Transfer point' ? `2px dashed ${stockColors.transfer}` : 'none' }}>
+        <Box component="li" key={i.text} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <Box sx={{ width: 22, height: 22, borderRadius: 1, background: i.background, color: i.fg, display: 'grid', placeItems: 'center', border: i.border }}>
             <i.Icon sx={{ fontSize: 14 }} />
           </Box>
-          <Typography variant="body2">{i.text}</Typography>
+          <Typography variant="body2" color="text.secondary">{i.text}</Typography>
         </Box>
       ))}
     </Box>
