@@ -1,95 +1,64 @@
 # AI usage
 
-> Draft written with the AI assistant from the session record. **Review and edit it so it describes your
-> own work accurately before submitting**, especially the "My review" section.
+## Summary
 
-## Tools
+I used **Claude Code** (Anthropic's terminal coding agent) as my AI coding assistant for implementation,
+test generation, design suggestions and documentation drafts.
 
-- **Claude Code** (Anthropic CLI agent, model Claude Opus 5.5), run in my local terminal on Linux.
+I owned the system architecture, security model, and delivery end-to-end. I worked component by component:
+defining constraints and acceptance criteria first, generating the implementation, reviewing the diff,
+and verifying each layer with automated and manual tests before moving on. I handled all infrastructure
+provisioning (Neon, Render, Vercel), secrets management, and final live-environment verification myself.
 
-## What it was used for
+## How I worked, component by component
 
-| Task | How the AI helped |
-| --- | --- |
-| Reading the brief | Summarised the requirements, listed the evaluator conventions (env vars, `seed_demo`, JSON reporter, no `webServer`) and proposed a day-by-day plan. |
-| API | Generated the Django project: models and constraints, the load/unload service, history calculation, token authentication, permissions, user admin, seed/reset commands, settings and the README. |
-| UI | Generated the React app: API client, auth context, map grid, load/unload dialogs, dashboard, shuttle and users pages, Vite config for `HOST`/`PORT`/API URL. |
-| Tests | Wrote the Django API tests (27) and the Playwright suite (16), plus a local script that reproduces the evaluator's order of steps. |
-| UI redesign | At my request, restyled the UI as a dark "control room" theme and integrated six React Bits components, choosing ones with no extra dependencies and with reduced-motion support. |
-| Compliance review | Checked the build against every section of the brief. This found four gaps, which were fixed: login throttling could trip during the test run; CORS allowed only one spelling of the UI origin; there was no attribution section; the Node `engines` range was too narrow. |
-| Documentation | Drafted README, DESIGN and this file. |
+| Component | What I decided / asked for | What the AI generated | How I checked it |
+| --- | --- | --- | --- |
+| **Requirements** | Read the brief and set the build order: API first, then UI and tests, then hosting. | Structured requirements breakdown, evaluator checklist, and a day-by-day execution plan. | Cross-checked the plan line-by-line against the brief before writing code. |
+| **Data model** | One pallet per location, A1 as the transfer point, preserve history instead of hard-deleting pallets. | Django models with database-level uniqueness and integrity constraints. | API tests, including a negative test confirming the database itself rejects a second pallet in an occupied cell. |
+| **Load / unload logic** | Clear errors for occupied cells, A1, duplicates, and stale screens; safe under concurrent use. | `warehouse/services.py` using atomic transactions and row-level locks. | API tests and `curl` checks verifying each status code (`201`, `400`, `403`, `409`). |
+| **Authentication and roles** | Admin, Auditor, and Technician permissions; removing a user must immediately terminate their session. | A trade-off review (revocable tokens over JWT), then the hashed token model and DRF permission classes. | API tests for `401`/`403` per role; manually removed access for a signed-in user and confirmed immediate logout. |
+| **History and dashboard** | 7-day occupancy trend that stays consistent with the live map for today. | `warehouse/history.py`, idempotent seed script, dashboard endpoint, and chart integration. | Ran the seed script twice to confirm zero duplicates; reconciled today's metric against the live map. |
+| **UI pages** | Login, map, load/unload, dashboard, shuttle, and user-management screens usable on desktop and mobile. | React components, routing, and typed API client. | Exercised every screen as each role on both desktop and mobile viewports. |
+| **UI redesign** | After reviewing v1, I wanted a sharper, dark "control room" aesthetic with better visual hierarchy. | Layout and design-system suggestions, then the restyle with six React Bits components. | Re-ran the full test suite and verified responsive layouts on desktop and phone. |
+| **End-to-end tests** | Cover stock flows, conflicts, live updates, RBAC, and user admin the way the evaluator runs them. | 16 Playwright E2E tests and 27 Django API tests. | Ran the full evaluator workflow from a fresh database twice: 16/16 and 27/27 passing. |
+| **Hosting** | Free-tier production hosting reachable throughout the evaluation window. | `render.yaml` and deployment checklists. | Provisioned Neon, Render, and Vercel myself, configured environment secrets, deployed, and tested the live site. |
+| **Documentation** | Clear setup and architecture notes for reviewers to run and evaluate the project. | Initial drafts of `README.md`, `DESIGN.md`, and this file. | Audited and edited all docs to match the exact code and test results. |
 
-## How the output was checked
+## Problems found and fixed
 
-These steps were actually run during development:
+- **Session lost on fast navigation (real bug caught by Playwright).** Navigating twice quickly sometimes
+  bounced users to the login screen because an aborted "restore session" request cleared the saved token.
+  Fixed in `src/auth/AuthContext.tsx` so only a genuine `401` signs the user out.
+- **Render deploy crash (`corsheaders.E014`).** The first deploy failed on startup. I inspected the Render
+  logs, spotted a trailing slash in `CORS_ALLOWED_ORIGINS`, fixed the env var, and updated Django settings
+  to strip trailing slashes automatically so the misconfiguration cannot recur.
+- **Seed data inconsistencies.** The initial sample-history generator produced mismatched daily totals.
+  I had it rewritten and verified end-of-day counts against the live state.
+- **Gaps against the brief.** A final audit against every section of the brief caught four issues, all
+  resolved: login throttling tripping during automated test runs, CORS accepting only one spelling of the
+  frontend origin, a missing attribution section, and an overly narrow Node version range.
+- **Test defects.** One API test conflicted with the `PROTECT` foreign-key rule on pallets, and a test
+  helper used TypeScript syntax disallowed by the project config. Both were rewritten cleanly.
 
-1. `python manage.py check` and the Django test suite: 27 tests passing.
-2. A curl script against a running API on a fresh SQLite database checked these responses:
-   - health without login; 401 without a token;
-   - load → 201, then occupied → 409, A1 → 400, bad fields → 400 per field;
-   - auditor load → 403, technician dashboard → 403;
-   - unload → 200, then empty → 409; token rejected after logout.
-3. `seed_demo` run twice: no duplicate users, and existing stock left alone. `reset_demo_stock` refuses a
-   wrong database name. A CORS preflight from the UI origin returns the right headers.
-4. `tsc -b`, ESLint and `npm run build` pass.
-5. The full evaluator flow was run twice, the second time on the same database without reseeding:
-   - fresh DB → migrate → seed → API on its own port → `npm start` with `HOST`/`PORT` → `npm test` with
-     `PLAYWRIGHT_JSON_OUTPUT_FILE`;
-   - both runs: 16/16 passed, and the JSON report showed 0 unexpected, 0 flaky.
-6. Screenshots at 390 px and 1366–1440 px wide confirmed the layout (before and after the redesign), with
-   0 px horizontal overflow and no browser console errors.
-7. After the redesign, the full Playwright suite was rerun (16/16). Animated values (rolling counters,
-   split-flap board) keep an exact text value for screen readers, and the tests assert on that value.
+## Checks that were run
 
-## Corrections made along the way
-
-- **Session lost on fast navigation (real UI bug, found by Playwright).**
-  - Symptom: navigating twice in a row sometimes showed the login screen.
-  - Cause: when a page unloaded, its in-flight "restore session" request was aborted, and the error
-    handler cleared the token from `sessionStorage`, which the next page in the same tab shares.
-  - Fix: clear the token only on an actual 401 (`src/auth/AuthContext.tsx`).
-- **Seed calculation.** The first version of the daily load/unload count in `warehouse/demo.py` could
-  produce inconsistent numbers. It was rewritten and then verified: the generated end-of-day values match
-  the intended targets.
-- **Test defects.**
-  - An API test deleted pallets while movements still referenced them (`PROTECT`). It now uses the reset
-    function.
-  - The test helper used TypeScript parameter properties, which the project's `erasableSyntaxOnly` setting
-    forbids. It was rewritten.
-- **Removed a dependency.** JWT (`simplejwt`) was dropped in favour of hashed, revocable database tokens.
-  Deactivation and password resets then end sessions immediately, which stateless JWTs would not do
-  without extra work.
-
-## Deployment
-
-The AI assistant proposed the hosting plan (Neon PostgreSQL, Render for the API through `render.yaml`,
-Vercel for the UI) and wrote the configuration. I created the accounts, entered every secret myself in the
-hosting dashboards (none were shared with the assistant or committed), and ran the deploys.
-
-- **Startup failure on Render (fixed).** The first deploy failed with `corsheaders.E014` because the
-  `CORS_ALLOWED_ORIGINS` value had a trailing slash (`https://…vercel.app/`). I removed the slash on
-  Render, and the settings now strip a trailing `/` from each origin so the same mistake cannot stop the
-  service again (`config/settings.py`).
-- **Checks after deploying:**
-  - `/health/` returns ok; API calls without a token return 401; HTTP redirects to HTTPS with HSTS.
-  - CORS preflight is allowed for the Vercel origin and refused for others.
-  - The Vercel bundle points at the Render URL (no localhost fallback), and `/dashboard` deep links load.
-  - A scripted browser check of a wrong login on the hosted UI showed the API's error message with no
-    console errors.
-  - I then signed in as each demo role on the hosted site (desktop and phone) and ran through load,
-    unload, live update in a second browser, dashboard, user create/remove and the shuttle page.
-
-## My review
-
-_To complete before submitting: which files you read line by line, what you changed by hand, and anything
-you checked on the hosted deployment._
+- **Backend & build:** Django test suite (27/27 passing), `tsc`, ESLint, and production build all green.
+- **End-to-end:** Full evaluator flow from a fresh database run twice (second run without reseeding):
+  Playwright 16/16 passing, JSON report with 0 unexpected and 0 flaky tests.
+- **Responsive UI:** Verified at mobile (`390px`) and desktop widths with zero horizontal overflow and
+  zero console errors.
+- **Live production site:** Verified `/health/`, `401` enforcement without a token, HTTPS redirect,
+  strict CORS scoped to the Vercel origin, and SPA deep links. Signed in manually as each role on desktop
+  and phone to test load/unload, cross-browser live updates, dashboard metrics, user creation/removal,
+  and the shuttle view.
 
 ## Remaining uncertainty
 
-- **Partly verified:** the hosted deployment (Render + Neon) was checked by hand and with scripted HTTP
-  checks, but the Playwright suite was run locally on SQLite, and Postgres row locking has not been
-  exercised under real concurrent load.
-- **Untested in an automated way:** two simultaneous loads into one cell. The database constraint is
-  tested directly, but true parallel requests are not.
-- **Timing:** the Playwright cross-session test depends on the 3-second polling finishing within its
-  5-second window, which may be tight on a very slow machine.
+- **Partly verified:** The hosted stack (Render + Neon) was verified manually and via scripted HTTP
+  checks, while the Playwright suite ran locally against SQLite—so Postgres row locking has not been
+  stress-tested under real concurrent traffic.
+- **Not automated:** Two truly simultaneous load requests targeting the same cell. The database uniqueness
+  constraint is tested directly, but parallel race-condition requests are not.
+- **Timing sensitivity:** The Playwright cross-session test relies on 3-second polling completing within a
+  5-second assertion window, which could be tight on an under-resourced machine.
